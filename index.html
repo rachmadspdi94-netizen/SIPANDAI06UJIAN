@@ -415,9 +415,10 @@ if(Object.keys(firebaseConfig).length>0){
                     <div id="tab-analysis" class="hidden flex-col animate-fadeIn">
                         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 bg-blue-50 p-4 rounded-xl border border-blue-100">
                             <div><h3 class="text-xl font-bold text-blue-900">Analisis Tingkat Kesulitan Soal</h3><p class="text-xs text-blue-700">Tabel analisis skor murni (1/0) yang didapat siswa per nomor.</p></div>
-                            <div class="flex gap-2 items-center w-full sm:w-auto">
+                            <div class="flex flex-wrap gap-2 items-center w-full sm:w-auto">
                                 <select id="filter-class-analysis" class="border border-blue-200 rounded-lg px-3 py-2 text-sm bg-white" onchange="window.renderAnalysisTable()"><option value="ALL">Semua Kelas</option><option value="IA">IA</option><option value="IB">IB</option><option value="II">II</option><option value="IIIA">IIIA</option><option value="IIIB">IIIB</option><option value="IIIC">IIIC</option><option value="IVA">IVA</option><option value="IVB">IVB</option><option value="VA">VA</option><option value="VB">VB</option><option value="VC">VC</option><option value="VIA">VIA</option><option value="VIB">VIB</option><option value="VIC">VIC</option></select>
                                 <select id="filter-subject-analysis" class="border border-blue-200 rounded-lg px-3 py-2 text-sm bg-white" onchange="window.renderAnalysisTable()"><option value="ALL">Semua Mapel</option><option value="Pendidikan Agama Islam & Budi Pekerti">Agama Islam</option><option value="Pendidikan Agama Kristen & Budi Pekerti">Agama Kristen</option><option value="Pendidikan Pancasila">Pancasila</option><option value="Bahasa Indonesia">B. Indonesia</option><option value="Matematika">Matematika</option><option value="IPAS">IPAS</option><option value="Seni Musik/Rupa">Seni</option><option value="PJOK">PJOK</option><option value="Bahasa Inggris">B. Inggris</option><option value="KKA (Koding dn Kecerdasan Artifisial)">KKA</option></select>
+                                <label class="flex items-center gap-1.5 bg-white border border-blue-200 px-3 py-2 rounded-lg text-xs font-bold text-blue-800 cursor-pointer hover:bg-blue-100 transition whitespace-nowrap" title="Centang untuk menyembunyikan siswa yang belum mengerjakan (cocok untuk Agama Islam / Kristen)"><input type="checkbox" id="filter-analysis-only-done" onchange="window.renderAnalysisTable()" class="w-4 h-4 text-blue-600 rounded cursor-pointer"> Hanya yg Mengerjakan</label>
                                 <button onclick="window.printAnalysisPDF()" class="bg-red-500 text-white px-4 py-2 rounded-lg font-bold text-sm shadow hover:bg-red-600 flex items-center gap-2">Cetak PDF</button>
                                 <button onclick="window.downloadAnalysisCSV()" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold text-sm shadow hover:bg-blue-700 flex items-center gap-2">Unduh Excel</button>
                             </div>
@@ -1496,8 +1497,12 @@ if(Object.keys(firebaseConfig).length>0){
         window.renderAnalysisTable = function() {
             const container = document.getElementById('analysis-content'); if(!container) return; const fClass = document.getElementById('filter-class-analysis').value; const fSubj = document.getElementById('filter-subject-analysis').value;
             if (fClass === 'ALL' || fSubj === 'ALL') { container.innerHTML = '<div class="text-center py-10 text-gray-400">Silakan pilih Kelas dan Mata Pelajaran spesifik.</div>'; return; }
-            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass); if (students.length === 0) { container.innerHTML = '<div class="text-center py-10 text-gray-400">Belum ada data siswa.</div>'; return; } students.sort((a, b) => a.name.localeCompare(b.name));
-            let numQuestions = 0; if (window.questionDatabase && window.questionDatabase[fClass] && window.questionDatabase[fClass][fSubj]) { numQuestions = window.questionDatabase[fClass][fSubj].length; } let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj);
+            let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj);
+            const onlyDone = document.getElementById('filter-analysis-only-done') ? document.getElementById('filter-analysis-only-done').checked : false;
+            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass);
+            if (onlyDone) { students = students.filter(s => classResults.some(r => r.name === s.name)); }
+            if (students.length === 0) { container.innerHTML = `<div class="text-center py-10 text-gray-400">${onlyDone ? 'Belum ada siswa yang mengerjakan mata pelajaran ini di kelas tersebut.' : 'Belum ada data siswa.'}</div>`; return; } students.sort((a, b) => a.name.localeCompare(b.name));
+            let numQuestions = 0; if (window.questionDatabase && window.questionDatabase[fClass] && window.questionDatabase[fClass][fSubj]) { numQuestions = window.questionDatabase[fClass][fSubj].length; }
             if (numQuestions === 0) { classResults.forEach(r => { if (r.detail && r.detail.length > numQuestions) numQuestions = r.detail.length; }); }
             if (numQuestions === 0) { container.innerHTML = '<div class="text-center py-10 text-gray-400">Belum ada data ujian untuk kelas & mapel ini.</div>'; return; }
             let html = `<div class="overflow-x-auto w-full bg-white border rounded-xl mt-4 shadow-sm"><table class="min-w-full text-xs"><thead class="bg-blue-50 text-blue-900 uppercase font-bold sticky top-0 border-b-2"><tr><th class="py-2 px-2 text-center border border-blue-200">No</th><th class="py-2 px-2 text-center border border-blue-200">NISN</th><th class="py-2 px-4 text-left border border-blue-200" style="min-width: 150px;">Nama Siswa</th>`;
@@ -1519,9 +1524,13 @@ if(Object.keys(firebaseConfig).length>0){
         window.downloadAnalysisCSV = function() {
             let fClass = document.getElementById('filter-class-analysis').value; let fSubj = document.getElementById('filter-subject-analysis').value;
             if (fClass === 'ALL' || fSubj === 'ALL') { window.showModal("Peringatan", "Pilih Kelas dan Mapel spesifik."); return; }
-            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass); if (students.length === 0) { window.showModal("Kosong", "Tidak ada data siswa."); return; } students.sort((a, b) => a.name.localeCompare(b.name));
+            let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj);
+            const onlyDone = document.getElementById('filter-analysis-only-done') ? document.getElementById('filter-analysis-only-done').checked : false;
+            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass);
+            if (onlyDone) { students = students.filter(s => classResults.some(r => r.name === s.name)); }
+            if (students.length === 0) { window.showModal("Kosong", onlyDone ? "Belum ada siswa yang mengerjakan mata pelajaran ini." : "Tidak ada data siswa."); return; } students.sort((a, b) => a.name.localeCompare(b.name));
             let numQuestions = 0; if (window.questionDatabase && window.questionDatabase[fClass] && window.questionDatabase[fClass][fSubj]) { numQuestions = window.questionDatabase[fClass][fSubj].length; }
-            let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj); if (numQuestions === 0) { classResults.forEach(r => { if (r.detail && r.detail.length > numQuestions) numQuestions = r.detail.length; }); }
+            if (numQuestions === 0) { classResults.forEach(r => { if (r.detail && r.detail.length > numQuestions) numQuestions = r.detail.length; }); }
             if (numQuestions === 0) { window.showModal("Kosong", "Belum ada soal ujian."); return; }
             let csv = `\ufeffANALISIS ${window.examTitle.toUpperCase()}\nMata Pelajaran : ${fSubj}\nKelas : ${fClass}\n\n,,,"BUTIR SOAL"\n"No","NISN","Nama Murid"`; let header3 = `"" ,"" ,""`;
             for (let i = 1; i <= numQuestions; i++) { csv += `,"${i}"`; header3 += `,"1"`; }
@@ -1537,9 +1546,14 @@ if(Object.keys(firebaseConfig).length>0){
         window.printAnalysisPDF = function() {
             let fClass = document.getElementById('filter-class-analysis').value; let fSubj = document.getElementById('filter-subject-analysis').value;
             if (fClass === 'ALL' || fSubj === 'ALL') { window.showModal("Peringatan", "Pilih Kelas dan Mata Pelajaran spesifik (satu per satu) untuk dicetak ke PDF."); return; }
-            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass); students.sort((a, b) => a.name.localeCompare(b.name));
+            let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj);
+            const onlyDone = document.getElementById('filter-analysis-only-done') ? document.getElementById('filter-analysis-only-done').checked : false;
+            let students = Object.values(window.studentDatabase || {}).filter(s => s.kelas === fClass);
+            if (onlyDone) { students = students.filter(s => classResults.some(r => r.name === s.name)); }
+            if (students.length === 0) { window.showModal("Kosong", onlyDone ? "Belum ada siswa yang mengerjakan mata pelajaran ini." : "Tidak ada data siswa."); return; }
+            students.sort((a, b) => a.name.localeCompare(b.name));
             let numQuestions = 0; if (window.questionDatabase && window.questionDatabase[fClass] && window.questionDatabase[fClass][fSubj]) { numQuestions = window.questionDatabase[fClass][fSubj].length; }
-            let classResults = (window.studentResults || []).filter(r => r.kelas === fClass && r.subject === fSubj); if (numQuestions === 0) { classResults.forEach(r => { if (r.detail && r.detail.length > numQuestions) numQuestions = r.detail.length; }); }
+            if (numQuestions === 0) { classResults.forEach(r => { if (r.detail && r.detail.length > numQuestions) numQuestions = r.detail.length; }); }
             if (numQuestions === 0) { window.showModal("Kosong", "Belum ada data soal."); return; }
             let info = window.schoolInfo || {}; let teacherName = ""; let teacherNip = ""; let teacherRole = "Guru Kelas"; let isKhusus = mapelKhusus.includes(fSubj);
             if (isKhusus && info.teachersSubject && info.teachersSubject[fSubj]) { teacherName = info.teachersSubject[fSubj].name; teacherNip = info.teachersSubject[fSubj].nip; teacherRole = "Guru Mata Pelajaran"; } else if (!isKhusus && info.teachersClass && info.teachersClass[fClass]) { teacherName = info.teachersClass[fClass].name; teacherNip = info.teachersClass[fClass].nip; }
