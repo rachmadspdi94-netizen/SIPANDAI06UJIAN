@@ -27,7 +27,7 @@ body.exam-dark-mode{background:#111827 !important;animation:none !important;}bod
 <script type="module">
 import {initializeApp,setLogLevel as setAppLogLevel} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
 import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-import {initializeFirestore,setLogLevel,doc,setDoc,getDoc,getDocs,updateDoc,deleteDoc,onSnapshot,collection,disableNetwork,enableNetwork} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+import {initializeFirestore,setLogLevel,doc,setDoc,getDoc,getDocs,updateDoc,deleteDoc,onSnapshot,collection,query,where,disableNetwork,enableNetwork} from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
 try{setAppLogLevel('silent');}catch(e){}
 try{setLogLevel('silent');}catch(e){}
@@ -204,16 +204,30 @@ window.fetchSingleStudent=async(nisn)=>{
     return null;
 };
 
-// 4. CEK ANTI-RETAKE 1 DOKUMEN SAJA (1 READ!)
+// 4. CEK ANTI-RETAKE: CEK FORMAT BARU (NISN_Mapel) + FORMAT LAMA (ID ACAK)
 window.checkStudentAlreadySubmitted=async(nisn,name,kelas,subject)=>{
     const safeN=(nisn||'').replace(/[^a-zA-Z0-9]/g,'');
     const safeS=(subject||'').replace(/[^a-zA-Z0-9]/g,'_');
     const detId=safeN?`${safeN}_${safeS}`:'';
     if((window.studentResults||[]).some(r=>(detId&&(r.docId===detId||r.id===detId))||(r.name===name&&r.kelas===kelas&&r.subject===subject)))return true;
-    if(!detId||window.isQuotaExceeded||!window.db)return false;
+    if(window.isQuotaExceeded||!window.db)return false;
     try{
-        const snap=await withTimeout(getDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_results',detId)),5000);
-        if(snap&&snap.exists())return true;
+        // Cek 1: Dokumen format baru (NISN_Mapel) = 1 read
+        if(detId){
+            const snap=await withTimeout(getDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_results',detId)),5000);
+            if(snap&&snap.exists())return true;
+        }
+        // Cek 2: Dokumen format lama (ID acak) berdasarkan nama siswa (1 filter saja, tanpa perlu composite index)
+        if(name){
+            const qLegacy=query(collection(window.db,'artifacts',appId,'public','data','sipandai_results'),where('name','==',name));
+            const legacySnap=await withTimeout(getDocs(qLegacy),6000);
+            let foundLegacy=false;
+            legacySnap.forEach(d=>{
+                const r=d.data()||{};
+                if(r.kelas===kelas&&r.subject===subject)foundLegacy=true;
+            });
+            if(foundLegacy)return true;
+        }
     }catch(e){await handleQuotaExceeded(e);}
     return false;
 };
