@@ -186,6 +186,30 @@ window.loadTeacherDataOnce=async(force=false)=>{
     }
 };
 
+// REFRESH CEPAT PANTAU LIVE (Hanya ambil status siswa aktif & selesai, tanpa muat ulang semua data siswa)
+window.refreshLiveMonitorNow=async(btnEl=null)=>{
+    if(!window.db||window.isQuotaExceeded)return;
+    const origText=btnEl?btnEl.innerHTML:'';
+    if(btnEl){btnEl.innerHTML='⏳ Memuat...';btnEl.disabled=true;}
+    try{
+        const [progSnap,resSnap]=await withTimeout(Promise.all([
+            getDocs(collection(window.db,'artifacts',appId,'public','data','sipandai_progress')),
+            getDocs(collection(window.db,'artifacts',appId,'public','data','sipandai_results'))
+        ]),10000);
+        const prog=[];progSnap.forEach(d=>prog.push({...d.data(),docId:d.id}));
+        window.liveProgress=prog;
+        const results=[];resSnap.forEach(d=>results.push({...d.data(),docId:d.id}));
+        window.studentResults=results;syncLocalCache('sipandai_cache_results',results);
+        if(typeof window.renderLiveMonitor==='function')window.renderLiveMonitor();
+        if(typeof window.renderResultsTable==='function')window.renderResultsTable();
+        updateServerStatusUI('online','Server Online');
+    }catch(e){
+        await handleQuotaExceeded(e);
+    }finally{
+        if(btnEl){btnEl.innerHTML=origText;btnEl.disabled=false;}
+    }
+};
+
 // 3. CARI 1 SISWA SAJA BERDASARKAN NISN (1 READ!)
 window.fetchSingleStudent=async(nisn)=>{
     const safe=(nisn||'').replace(/[^a-zA-Z0-9]/g,'');
@@ -366,19 +390,39 @@ window.deleteStudentInfo=async(nisn)=>{
     try{await withTimeout(deleteDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_students',safe)),10000);}
     catch(e){if(!(await handleQuotaExceeded(e)))throw e;}
 };
-window.getStudentProgress=async(progressId)=>readLocalCache('sipandai_progress_'+progressId,null);
+window.getStudentProgress=async(progressId)=>{
+    const local=readLocalCache('sipandai_progress_'+progressId,null);
+    if(!local)return null;
+    if(!window.isQuotaExceeded&&window.db){
+        try{
+            const snap=await withTimeout(getDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_progress',progressId)),5000);
+            if(snap&&snap.exists()){
+                const cloud=snap.data();
+                if(cloud&&cloud.violationsCount===0&&local.violationsCount>0){
+                    local.violationsCount=0;
+                    syncLocalCache('sipandai_progress_'+progressId,local);
+                }
+            }
+        }catch(e){await handleQuotaExceeded(e);}
+    }
+    return local;
+};
 window.saveStudentProgress=async(progressId,data)=>{
     if(window.isQuotaExceeded||!window.db)return;
     try{await withTimeout(setDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_progress',progressId),data),8000);}
     catch(e){await handleQuotaExceeded(e);}
 };
 window.updateStudentProgress=async(progressId,data)=>{
+    window.liveProgress=(window.liveProgress||[]).map(p=>p.docId===progressId?{...p,...data}:p);
+    if(typeof window.renderLiveMonitor==='function')window.renderLiveMonitor();
     if(window.isQuotaExceeded||!window.db)return;
     try{await withTimeout(updateDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_progress',progressId),data),8000);}
     catch(e){if(!(await handleQuotaExceeded(e)))throw e;}
 };
 window.deleteStudentProgress=async(progressId)=>{
     try{localStorage.removeItem('sipandai_progress_'+progressId);}catch(e){}
+    window.liveProgress=(window.liveProgress||[]).filter(p=>p.docId!==progressId);
+    if(typeof window.renderLiveMonitor==='function')window.renderLiveMonitor();
     if(window.isQuotaExceeded||!window.db)return;
     try{await withTimeout(deleteDoc(doc(window.db,'artifacts',appId,'public','data','sipandai_progress',progressId)),8000);}
     catch(e){await handleQuotaExceeded(e);}
@@ -563,6 +607,7 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-rose-200/70">
+                                <button type="button" onclick="window.refreshLiveMonitorNow(this)" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition">🔄 Segarkan</button>
                                 <button type="button" onclick="window.openLiveTVMode()" class="bg-gradient-to-r from-rose-600 to-indigo-600 hover:from-rose-700 hover:to-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition">🔒 Buka Layar Live Score (TV / YouTube)</button>
                                 <button type="button" onclick="window.clearAllActiveSessions()" class="bg-white hover:bg-red-100 text-red-700 border border-red-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition">🧹 Kosongkan Sesi Aktif</button>
                                 <button type="button" onclick="window.clearFinishedMonitorList()" class="bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm transition" title="Hanya membersihkan daftar di layar pantau, nilai asli di Rekap Nilai tetap aman">🙈 Bersihkan Daftar Selesai</button>
@@ -3093,11 +3138,13 @@ ${formatInstruksi.join('\n')}`;
             }
         };
 
-        // Refresh data guru otomatis (maks 1x per 30 detik) saat berpindah tab Rekap / Analisis / Live
+        // Refresh data guru otomatis saat berpindah tab Rekap / Analisis / Live
         const _origSwitchTeacherTab = window.switchTeacherTab;
         window.switchTeacherTab = function(tabId) {
             _origSwitchTeacherTab(tabId);
-            if ((tabId === 'tab-results' || tabId === 'tab-analysis' || tabId === 'tab-monitor' || tabId === 'tab-students') && window.loadTeacherDataOnce) {
+            if (tabId === 'tab-monitor' && window.refreshLiveMonitorNow) {
+                window.refreshLiveMonitorNow();
+            } else if ((tabId === 'tab-results' || tabId === 'tab-analysis' || tabId === 'tab-students') && window.loadTeacherDataOnce) {
                 window.loadTeacherDataOnce(false);
             }
         };
@@ -3181,8 +3228,6 @@ ${formatInstruksi.join('\n')}`;
                 if (window.preventRetake && window.checkStudentAlreadySubmitted) {
                     const done = await window.checkStudentAlreadySubmitted(nisn, name, kelas, subject);
                     if (done) {
-                        btn.textContent = "Mulai Ujian";
-                        btn.disabled = false;
                         window.showModal("Sudah Mengerjakan", `Anda sudah menyelesaikan ujian <b>${subject}</b>. Hubungi Bapak/Ibu Guru jika Anda perlu mengikuti ujian ulang (remedial).`);
                         return;
                     }
@@ -3197,9 +3242,21 @@ ${formatInstruksi.join('\n')}`;
             return _origStartExam(e);
         };
 
-        // Auto-save 100% di memori HP siswa (0 beban kuota tulis server, aman jika HP refresh/mati)
+        // Auto-save 100% di memori HP siswa + Mode Lapor Ringan (1x saat Mulai & 1x saat Pelanggaran)
+        window._lastCloudReportKey = '';
+        window._lastCloudViol = -1;
         window.doAutoSave = async function() {
             if (!window.currentProgressId) return;
+            let answeredCount = 0;
+            (window.activeBankSoal || []).forEach((q, i) => {
+                const ans = (window.studentAnswers || [])[i];
+                if (!ans) return;
+                if (q.type === 'MENJODOHKAN') {
+                    if (ans.value && Object.keys(ans.value).length === (q.pairs || []).length && !Object.values(ans.value).includes("")) answeredCount++;
+                } else {
+                    if (ans.value !== null && ans.value !== undefined && ans.value !== '') answeredCount++;
+                }
+            });
             const fullPayload = {
                 name: window.currentStudent.name,
                 kelas: window.currentStudent.kelas,
@@ -3212,6 +3269,22 @@ ${formatInstruksi.join('\n')}`;
             };
             if (window.syncLocalCache) {
                 window.syncLocalCache('sipandai_progress_' + window.currentProgressId, fullPayload);
+            }
+            const curViol = window.violationsCount || 0;
+            if (window.saveStudentProgress && !window.isQuotaExceeded && (window._lastCloudReportKey !== window.currentProgressId || window._lastCloudViol !== curViol)) {
+                window._lastCloudReportKey = window.currentProgressId;
+                window._lastCloudViol = curViol;
+                window.saveStudentProgress(window.currentProgressId, {
+                    name: window.currentStudent.name,
+                    kelas: window.currentStudent.kelas,
+                    subject: window.currentStudent.subject,
+                    totalQuestions: (window.activeBankSoal || []).length,
+                    answeredCount: answeredCount,
+                    lastUpdated: new Date().toLocaleTimeString('id-ID'),
+                    timeRemaining: window.timeRemaining,
+                    currentQuestionIndex: window.currentQuestionIndex,
+                    violationsCount: curViol
+                }).catch(() => {});
             }
         };
 
@@ -3281,6 +3354,11 @@ ${formatInstruksi.join('\n')}`;
                 }
                 if (window.currentProgressId) {
                     try { localStorage.removeItem('sipandai_progress_' + window.currentProgressId); } catch (e) {}
+                    if (window.deleteStudentProgress) {
+                        window.deleteStudentProgress(window.currentProgressId).catch(() => {});
+                    }
+                    window._lastCloudReportKey = '';
+                    window._lastCloudViol = -1;
                 }
 
                 const subEl = document.getElementById('res-subtitle');
