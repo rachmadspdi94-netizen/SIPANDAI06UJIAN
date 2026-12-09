@@ -69,12 +69,16 @@ function applySettingsUI(data){
     window.examTitle=data.title||"Ujian Sumatif Semester Ganjil";
     window.showScore=data.showScore!==undefined?data.showScore:true;
     window.preventRetake=data.preventRetake!==undefined?data.preventRetake:true;
+    window.enableViolationCheck=data.enableViolationCheck!==undefined?data.enableViolationCheck:true;
+    window.adminPassword=(data.adminPassword&&String(data.adminPassword).trim())?String(data.adminPassword).trim():"admin123";
     window.activeSubjects=data.activeSubjects||null;
     if(document.getElementById('setting-duration'))document.getElementById('setting-duration').value=window.examDurationMinutes;
     if(document.getElementById('setting-token'))document.getElementById('setting-token').value=window.examToken;
     if(document.getElementById('setting-title'))document.getElementById('setting-title').value=window.examTitle;
     if(document.getElementById('setting-show-score'))document.getElementById('setting-show-score').checked=window.showScore;
     if(document.getElementById('setting-prevent-retake'))document.getElementById('setting-prevent-retake').checked=window.preventRetake;
+    if(document.getElementById('setting-enable-violation'))document.getElementById('setting-enable-violation').checked=window.enableViolationCheck;
+    if(document.getElementById('setting-admin-pass'))document.getElementById('setting-admin-pass').value=window.adminPassword;
     if(document.getElementById('header-subtitle'))document.getElementById('header-subtitle').textContent=window.examTitle;
     if(typeof window.renderSubjectSwitches==='function')window.renderSubjectSwitches();
 }
@@ -557,7 +561,7 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                         <h3 class="text-xl font-bold mb-4 text-gray-800">Manajemen Ujian</h3>
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-5 flex flex-col justify-between">
-                                <div><h4 class="font-bold text-indigo-900 mb-3">Durasi, Keamanan & Judul</h4><div class="space-y-3"><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/3">Judul Ujian:</label><input type="text" id="setting-title" value="Ujian Sumatif Semester Ganjil" class="w-2/3 px-2 py-1 border rounded font-bold text-sm text-right"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/2">Waktu (Menit):</label><input type="number" id="setting-duration" value="15" class="w-1/2 px-2 py-1 border rounded font-bold text-center"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/2">Token/PIN:</label><input type="text" id="setting-token" value="SIPANDAI06" class="w-1/2 px-2 py-1 border rounded font-bold text-center uppercase"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-2/3">Tampilkan Nilai ke Siswa:</label><input type="checkbox" id="setting-show-score" checked class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-2/3">Cegah Ujian Ganda (Anti-Retake):</label><input type="checkbox" id="setting-prevent-retake" checked class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"></div></div></div>
+                                <div><h4 class="font-bold text-indigo-900 mb-3">Durasi, Keamanan & Judul</h4><div class="space-y-3"><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/3">Judul Ujian:</label><input type="text" id="setting-title" value="Ujian Sumatif Semester Ganjil" class="w-2/3 px-2 py-1 border rounded font-bold text-sm text-right"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/2">Waktu (Menit):</label><input type="number" id="setting-duration" value="15" class="w-1/2 px-2 py-1 border rounded font-bold text-center"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-1/2">Token/PIN:</label><input type="text" id="setting-token" value="SIPANDAI06" class="w-1/2 px-2 py-1 border rounded font-bold text-center uppercase"></div><div class="flex justify-between items-center bg-rose-50 p-3 rounded-lg border border-rose-200"><label class="text-sm font-bold text-rose-800 w-1/2">🔑 Sandi Admin:</label><input type="text" id="setting-admin-pass" value="admin123" class="w-1/2 px-2 py-1 border border-rose-300 rounded font-bold text-center text-rose-700 bg-white" placeholder="Sandi baru..."></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-2/3">Tampilkan Nilai ke Siswa:</label><input type="checkbox" id="setting-show-score" checked class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-2/3">Cegah Ujian Ganda (Anti-Retake):</label><input type="checkbox" id="setting-prevent-retake" checked class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"></div><div class="flex justify-between items-center bg-white p-3 rounded-lg border"><label class="text-sm font-bold text-gray-700 w-2/3">Aktifkan Deteksi Pelanggaran (Keluar Layar):</label><input type="checkbox" id="setting-enable-violation" checked class="w-5 h-5 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"></div></div></div>
                                 <button onclick="window.saveGlobalSettings()" id="btn-save-settings" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg text-sm shadow transition mt-4">💾 Simpan Pengaturan</button>
                             </div>
                             <div class="bg-blue-50 border border-blue-100 rounded-xl p-5">
@@ -1085,7 +1089,7 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
             return text.replace(/\[GAMBAR:\s*(.*?)\]/gi, `<div class="my-4 border-2 border-dashed border-gray-300 bg-gray-50 rounded-xl p-4 text-center w-full shadow-sm"><span class="text-3xl mb-2">🖼️</span><br><span class="text-xs font-bold text-gray-500">ILUSTRASI GAMBAR</span><br><span class="text-xs text-gray-600 italic">"$1"</span></div>`);
         };
         window.currentView = 'view-home'; window.examDurationMinutes = 15; window.examToken = "SIPANDAI06"; window.examTitle = "Ujian Sumatif Semester Ganjil"; window.showScore = true;
-        window.preventRetake = true; window.activeSubjects = null; window.liveProgress = [];
+        window.preventRetake = true; window.enableViolationCheck = true; window.adminPassword = "admin123"; window._examWakeLock = null; window.activeSubjects = null; window.liveProgress = [];
         window.studentResults = []; window.questionDatabase = {}; window.questionMeta = {}; window.studentDatabase = {}; window.schoolInfo = {};
         window.hasShown5MinWarning = false;
         window.hiddenMonitorFinished = JSON.parse(localStorage.getItem('sipandai_hidden_finished') || '[]');
@@ -1169,16 +1173,17 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
             const btn = document.getElementById('btn-save-settings'); const originalText = btn.innerHTML; btn.textContent = "⏳ Menyimpan..."; btn.disabled = true;
             const duration = parseInt(document.getElementById('setting-duration').value) || 15; const token = document.getElementById('setting-token').value.trim().toUpperCase(); const title = document.getElementById('setting-title').value.trim() || "Ujian Sumatif Semester Ganjil"; const cScore = document.getElementById('setting-show-score').checked;
             const preventRetake = document.getElementById('setting-prevent-retake') ? document.getElementById('setting-prevent-retake').checked : true;
+            const enableViolationCheck = document.getElementById('setting-enable-violation') ? document.getElementById('setting-enable-violation').checked : true;
+            const adminPassword = (document.getElementById('setting-admin-pass') && document.getElementById('setting-admin-pass').value.trim()) ? document.getElementById('setting-admin-pass').value.trim() : (window.adminPassword || "admin123");
             const activeSubjects = {};
             document.querySelectorAll('.subject-switch-chk').forEach(chk => { activeSubjects[chk.getAttribute('data-mapel')] = chk.checked; });
-            const payload = { duration, token, title, showScore: cScore, preventRetake, activeSubjects: Object.keys(activeSubjects).length > 0 ? activeSubjects : (window.activeSubjects || null) };
-            if (window.saveGlobalSettingsData) { await window.saveGlobalSettingsData(payload); window.showModal("Sukses", "Pengaturan ujian & jadwal mapel berhasil disimpan ke server!"); } else { window.examDurationMinutes = duration; window.examToken = token; window.examTitle = title; window.showScore = cScore; window.preventRetake = preventRetake; window.activeSubjects = payload.activeSubjects; document.getElementById('header-subtitle').textContent = title; window.renderSubjectSwitches(); window.showModal("Tersimpan Sementara", "Data disimpan di memori karena tidak ada koneksi server."); }
+            const payload = { duration, token, title, showScore: cScore, preventRetake, enableViolationCheck, adminPassword, activeSubjects: Object.keys(activeSubjects).length > 0 ? activeSubjects : (window.activeSubjects || null) };
+            if (window.saveGlobalSettingsData) { await window.saveGlobalSettingsData(payload); window.showModal("Sukses", "Pengaturan ujian, sandi admin & jadwal mapel berhasil disimpan ke server!"); } else { window.examDurationMinutes = duration; window.examToken = token; window.examTitle = title; window.showScore = cScore; window.preventRetake = preventRetake; window.enableViolationCheck = enableViolationCheck; window.adminPassword = adminPassword; window.activeSubjects = payload.activeSubjects; document.getElementById('header-subtitle').textContent = title; window.renderSubjectSwitches(); window.showModal("Tersimpan Sementara", "Data disimpan di memori karena tidak ada koneksi server."); }
             btn.innerHTML = originalText; btn.disabled = false;
         }
         
         window.toggleAdminPass = function() { const input = document.getElementById('admin-pass'); const icon = document.getElementById('eye-icon-admin'); if (input.type === 'password') { input.type = 'text'; icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path>'; } else { input.type = 'password'; icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>'; } }
-        window.verifyAdmin = function(e) { e.preventDefault(); if (document.getElementById('admin-pass').value === 'admin123') { document.getElementById('admin-pass').value = ''; window.showView('view-teacher'); window.switchTeacherTab('tab-settings'); } else { window.showModal("Ditolak", "Kata sandi salah."); } }
-
+        window.verifyAdmin = function(e) { e.preventDefault(); const expectedPass = (window.adminPassword && String(window.adminPassword).trim()) ? String(window.adminPassword).trim() : 'admin123'; if (document.getElementById('admin-pass').value === expectedPass) { document.getElementById('admin-pass').value = ''; window.showView('view-teacher'); window.switchTeacherTab('tab-settings'); } else { window.showModal("Ditolak", "Kata sandi salah."); } }
         window.startExam = async function(e) {
             e.preventDefault(); const inputToken = document.getElementById('student-token').value.trim().toUpperCase(); if (inputToken !== window.examToken.toUpperCase()) { window.showModal("Ditolak", "Token ujian salah."); return; }
             window.currentStudent.name = document.getElementById('student-name').value; window.currentStudent.kelas = document.getElementById('student-class').value; window.currentStudent.subject = document.getElementById('student-subject').value;
@@ -1220,7 +1225,8 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
             btnMulai.textContent = "Mulai Ujian"; btnMulai.disabled = false; window.textZoomLevel = 100; document.getElementById('single-question-container').style.fontSize = '100%';
             document.getElementById('exam-subject-title').textContent = window.currentStudent.subject;
             document.getElementById('exam-student-info').textContent = `${window.currentStudent.name} - Kelas ${window.currentStudent.kelas}`;
-            document.getElementById('exam-violations-badge').textContent = `Pelanggaran: ${window.violationsCount}/3`;
+            const violBadgeEl = document.getElementById('exam-violations-badge');
+            if(violBadgeEl) { violBadgeEl.textContent = `Pelanggaran: ${window.violationsCount}/3`; violBadgeEl.classList.toggle('hidden', window.enableViolationCheck === false); }
             window.hasShown5MinWarning = false;
             const warnBanner = document.getElementById('exam-time-warning');
             if(warnBanner) warnBanner.classList.add('hidden');
@@ -1371,25 +1377,45 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
             window.showModal("Kumpulkan Jawaban", "Semua soal sudah terisi lengkap dan tidak ada tanda ragu-ragu. Apakah Anda yakin ingin mengumpulkan jawaban sekarang?", true, window.processSubmission);
         }
         window.processSubmission = async function() {
-        clearInterval(window.timerInterval); let maxTotalScore = 0; let totalScoreEarned = 0;
-        let detail = window.activeBankSoal.map((q, i) => {
-            let bobot = q.bobot ? parseInt(q.bobot) : 1; maxTotalScore += bobot; let score = 0; let sAns = window.studentAnswers[i].value;
-            if (q.type === 'PG' || !q.type) { if (sAns === q.answer) score = bobot; } else if (q.type === 'ISIAN') { if (sAns && sAns.toString().trim().toLowerCase() === q.answer.toString().trim().toLowerCase()) score = bobot; } else if (q.type === 'URAIAN') { if (sAns && q.answer_keywords && Array.isArray(q.answer_keywords)) { let matched = 0; q.answer_keywords.forEach(kw => { if(sAns.toString().toLowerCase().includes(kw.toLowerCase())) matched++; }); score = (matched / q.answer_keywords.length) * bobot; } } else if (q.type === 'MENJODOHKAN') { if (sAns && typeof sAns === 'object' && q.pairs) { let correctPairs = 0; q.pairs.forEach(p => { if(sAns[p.left] === p.right) correctPairs++; }); score = (correctPairs / q.pairs.length) * bobot; } }
-            score = Math.round(score * 10) / 10; totalScoreEarned += score;
-            // Ringkas teks soal agar dokumen hasil ujian di Firestore berukuran kecil dan tidak boros penyimpanan
-            const compactText = (q.text || '').replace(/<img[^>]*>/gi, '[Gambar]').replace(/\s+/g, ' ').trim().slice(0, 140);
-            return { no: i+1, text: compactText, isCorrect: score === bobot, scoreEarned: score, bobot: bobot, type: q.type || 'PG', studentAnswer: sAns !== undefined && sAns !== null ? sAns : '' };
-        });
-        let finalScore = maxTotalScore > 0 ? Math.round((totalScoreEarned / maxTotalScore) * 100) : 0;
+            clearInterval(window.timerInterval); let maxTotalScore = 0; let totalScoreEarned = 0;
+            let detail = window.activeBankSoal.map((q, i) => {
+                let bobot = q.bobot ? parseInt(q.bobot) : 1; maxTotalScore += bobot; let score = 0; let sAns = window.studentAnswers[i].value;
+                if (q.type === 'PG' || !q.type) { if (sAns === q.answer) score = bobot; } else if (q.type === 'ISIAN') { if (sAns && sAns.toString().trim().toLowerCase() === q.answer.toString().trim().toLowerCase()) score = bobot; } else if (q.type === 'URAIAN') { if (sAns && q.answer_keywords && Array.isArray(q.answer_keywords)) { let matched = 0; q.answer_keywords.forEach(kw => { if(sAns.toString().toLowerCase().includes(kw.toLowerCase())) matched++; }); score = (matched / q.answer_keywords.length) * bobot; } } else if (q.type === 'MENJODOHKAN') { if (sAns && typeof sAns === 'object' && q.pairs) { let correctPairs = 0; q.pairs.forEach(p => { if(sAns[p.left] === p.right) correctPairs++; }); score = (correctPairs / q.pairs.length) * bobot; } }
+                score = Math.round(score * 10) / 10; totalScoreEarned += score;
+                const compactText = (q.text || '').replace(/<img[^>]*>/gi, '[Gambar]').replace(/\s+/g, ' ').trim().slice(0, 140);
+                return { no: i+1, text: compactText, isCorrect: score === bobot, scoreEarned: score, bobot: bobot, type: q.type || 'PG', studentAnswer: sAns !== undefined && sAns !== null ? sAns : '' };
+            });
+            let finalScore = maxTotalScore > 0 ? Math.round((totalScoreEarned / maxTotalScore) * 100) : 0;
             if (document.fullscreenElement) document.exitFullscreen().catch(()=>{});
             let resData = { id: Date.now().toString(), timestamp: new Date().toLocaleString('id-ID'), name: window.currentStudent.name, kelas: window.currentStudent.kelas, subject: window.currentStudent.subject, score: finalScore, violations: window.violationsCount, detail };
-            if(window.saveStudentResult) await window.saveStudentResult(resData); if(window.deleteStudentProgress && window.currentProgressId) await window.deleteStudentProgress(window.currentProgressId); 
+            if(window.saveStudentResult) await window.saveStudentResult(resData); if(window.deleteStudentProgress && window.currentProgressId) await window.deleteStudentProgress(window.currentProgressId);
             if (window.showScore) { document.getElementById('res-subtitle').textContent = "Nilai Akhir Anda:"; document.getElementById('res-score').textContent = finalScore; document.getElementById('res-score').classList.remove('hidden'); } else { document.getElementById('res-subtitle').textContent = "Jawaban berhasil dikumpulkan ke server."; document.getElementById('res-score').classList.add('hidden'); }
             window.showView('view-result');
         }
 
+        // Anti-Mati Layar Otomatis (Screen Wake Lock) agar layar HP siswa tidak tidur sendiri saat membaca soal
+        window.requestExamWakeLock = async function() {
+            try {
+                if ('wakeLock' in navigator && !window._examWakeLock) {
+                    window._examWakeLock = await navigator.wakeLock.request('screen');
+                    window._examWakeLock.addEventListener('release', () => { window._examWakeLock = null; });
+                }
+            } catch(e) {}
+        };
+        window.releaseExamWakeLock = async function() {
+            try {
+                if (window._examWakeLock) {
+                    await window._examWakeLock.release();
+                    window._examWakeLock = null;
+                }
+            } catch(e) {}
+        };
+
         document.addEventListener("visibilitychange", () => {
-            if (window.currentView === 'view-exam' && document.hidden) {
+            if (window.currentView === 'view-exam' && !document.hidden) {
+                window.requestExamWakeLock();
+            }
+            if (window.currentView === 'view-exam' && document.hidden && window.enableViolationCheck !== false) {
                 window.violationsCount++; document.getElementById('exam-violations-badge').textContent = `Pelanggaran: ${window.violationsCount}/3`; window.doAutoSave();
                 if (window.violationsCount >= 3) { window.showModal("🛑 UJIAN DIHENTIKAN!", "Anda terdeteksi keluar dari layar ujian 3 kali (Kecurangan). Ujian otomatis dikunci.", false, window.processSubmission, true); setTimeout(window.processSubmission, 5000); } else { window.showModal("⚠️ PERINGATAN PELANGGARAN!", `Anda keluar dari layar ujian.\nPelanggaran: ${window.violationsCount} dari 3.\nJika 3 kali, ujian OTOMATIS TERKUNCI!`); }
             }
@@ -3131,6 +3157,11 @@ ${formatInstruksi.join('\n')}`;
         const _origShowView = window.showView;
         window.showView = function(viewId) {
             _origShowView(viewId);
+            if (viewId === 'view-exam') {
+                if (window.requestExamWakeLock) window.requestExamWakeLock();
+            } else {
+                if (window.releaseExamWakeLock) window.releaseExamWakeLock();
+            }
             if (viewId === 'view-teacher' || viewId === 'view-live-tv') {
                 if (window.loadTeacherDataOnce) window.loadTeacherDataOnce();
             } else {
