@@ -2724,7 +2724,7 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                         else if (/\[MENJODOHKAN\]/i.test(plain)) type = 'MENJODOHKAN';
                         const cleanedHtml = stripPrefixHtml(rawHtml, /^\s*(?:(?:Q|SOAL)\s*(?:\[(?:PG|ISIAN|URAIAN|MENJODOHKAN)\])?\s*[:\.]|\d+[\.\)])\s*/i).replace(/\[(PG|ISIAN|URAIAN|MENJODOHKAN)\]/gi, '').trim();
                         cur = { type, text: cleanedHtml, options: [], answer: type === 'PG' ? 0 : '', bobot: type === 'URAIAN' ? 5 : (type === 'ISIAN' ? 2 : 1), pairs: [], answer_keywords: [] };
-                    } else if (cur && /^[A-Ea-e][\.\)]\s+/.test(plain) && cur.type === 'PG') {
+                    } else if (cur && /^[A-Ea-e][\.\)]\s*/.test(plain) && cur.type === 'PG') {
                         const optHtml = stripPrefixHtml(rawHtml, /^\s*[A-Ea-e][\.\)]\s*/);
                         cur.options.push(optHtml);
                     } else if (cur && /^(ANS|KUNCI|JAWABAN|KUNCI\s+JAWABAN)\s*[:=]/i.test(plain)) {
