@@ -2691,11 +2691,27 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                 });
                 const tempDiv = document.createElement('div');
                 tempDiv.innerHTML = res.value;
-                const blocks = Array.from(tempDiv.querySelectorAll('p, li, tr')).map(el => el.innerHTML.trim()).filter(Boolean);
+                const rawElements = Array.from(tempDiv.querySelectorAll('p, li, tr')).filter(el => {
+                    if (el.tagName === 'P' && el.closest('li')) return false;
+                    return el.innerHTML.trim().length > 0;
+                });
+                const blocks = [];
+                rawElements.forEach(el => {
+                    const isListItem = el.tagName === 'LI';
+                    const parts = el.innerHTML.split(/<br\s*\/?>/i).map(p => p.trim()).filter(Boolean);
+                    parts.forEach(part => blocks.push({ html: part, isListItem }));
+                });
                 const questions = [];
                 let cur = null;
                 const flushCur = () => {
                     if (!cur) return;
+                    if (cur.type === 'PG' && cur.options.length === 0 && cur._hasAnswer && cur._extraLines.length >= 2 && cur._extraLines.length <= 5) {
+                        cur.options = cur._extraLines.slice();
+                    } else if (cur._extraLines.length > 0) {
+                        cur.text += '<br>' + cur._extraLines.join('<br>');
+                    }
+                    delete cur._extraLines;
+                    delete cur._hasAnswer;
                     if (cur.type === 'PG' && cur.options.length > 0) questions.push(cur);
                     else if (cur.type !== 'PG' && cur.text) questions.push(cur);
                     cur = null;
@@ -2714,21 +2730,45 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                     }
                     return d.innerHTML.trim();
                 };
-                blocks.forEach((rawHtml) => {
+                const extractInlineOptions = (htmlText) => {
+                    const plainText = stripTags(htmlText);
+                    const m = plainText.match(/^([\s\S]*?)A\.\s+([\s\S]+?)B\.\s+([\s\S]+?)C\.\s+([\s\S]+?)(?:D\.\s+([\s\S]+?))?(?:E\.\s+([\s\S]+))?$/);
+                    if (!m) return null;
+                    const opts = [m[2], m[3], m[4], m[5], m[6]].filter(v => v && v.trim()).map(v => v.trim());
+                    if (opts.length < 3) return null;
+                    return { qPart: m[1].trim(), opts };
+                };
+                blocks.forEach((item) => {
+                    const rawHtml = item.html;
                     const plain = stripTags(rawHtml);
-                    if (/^(?:(?:Q|SOAL)\s*(?:\[(?:PG|ISIAN|URAIAN|MENJODOHKAN)\])?\s*[:\.]|\d+[\.\)]\s+)/i.test(plain)) {
+                    if (!plain && !/<img/i.test(rawHtml)) return;
+                    if (/^(?:(?:Q|SOAL)\s*(?:\[(?:PG|ISIAN|URAIAN|MENJODOHKAN)\])?\s*:|\d+[\.\)]\s+)/i.test(plain)) {
                         flushCur();
                         let type = 'PG';
                         if (/\[ISIAN\]/i.test(plain)) type = 'ISIAN';
                         else if (/\[URAIAN\]/i.test(plain)) type = 'URAIAN';
                         else if (/\[MENJODOHKAN\]/i.test(plain)) type = 'MENJODOHKAN';
-                        const cleanedHtml = stripPrefixHtml(rawHtml, /^\s*(?:(?:Q|SOAL)\s*(?:\[(?:PG|ISIAN|URAIAN|MENJODOHKAN)\])?\s*[:\.]|\d+[\.\)])\s*/i).replace(/\[(PG|ISIAN|URAIAN|MENJODOHKAN)\]/gi, '').trim();
-                        cur = { type, text: cleanedHtml, options: [], answer: type === 'PG' ? 0 : '', bobot: type === 'URAIAN' ? 5 : (type === 'ISIAN' ? 2 : 1), pairs: [], answer_keywords: [] };
-                    } else if (cur && /^[A-Ea-e][\.\)]\s*/.test(plain) && cur.type === 'PG') {
-                        const optHtml = stripPrefixHtml(rawHtml, /^\s*[A-Ea-e][\.\)]\s*/);
-                        cur.options.push(optHtml);
+                        let cleanedHtml = stripPrefixHtml(rawHtml, /^\s*(?:(?:Q|SOAL)\s*(?:\[(?:PG|ISIAN|URAIAN|MENJODOHKAN)\])?\s*:|\d+[\.\)])\s*/i).replace(/\[(PG|ISIAN|URAIAN|MENJODOHKAN)\]/gi, '').trim();
+                        let inlineOpts = [];
+                        if (type === 'PG' && !/<img/i.test(cleanedHtml)) {
+                            const splitRes = extractInlineOptions(cleanedHtml);
+                            if (splitRes) {
+                                cleanedHtml = splitRes.qPart;
+                                inlineOpts = splitRes.opts;
+                            }
+                        }
+                        cur = { type, text: cleanedHtml, options: inlineOpts, answer: type === 'PG' ? 0 : '', bobot: type === 'URAIAN' ? 5 : (type === 'ISIAN' ? 2 : 1), pairs: [], answer_keywords: [], _extraLines: [], _hasAnswer: false };
+                    } else if (cur && cur.type === 'PG' && /^[A-Ea-e][\.\)]\s*/.test(plain)) {
+                        const splitRes = !/<img/i.test(rawHtml) ? extractInlineOptions(rawHtml) : null;
+                        if (splitRes && !splitRes.qPart) {
+                            splitRes.opts.forEach(o => cur.options.push(o));
+                        } else {
+                            const optHtml = stripPrefixHtml(rawHtml, /^\s*[A-Ea-e][\.\)]\s*/);
+                            cur.options.push(optHtml);
+                        }
                     } else if (cur && /^(ANS|KUNCI|JAWABAN|KUNCI\s+JAWABAN)\s*[:=]/i.test(plain)) {
                         const val = plain.replace(/^(ANS|KUNCI|JAWABAN|KUNCI\s+JAWABAN)\s*[:=]\s*/i, '').trim();
+                        cur._hasAnswer = true;
                         if (cur.type === 'PG') {
                             const map = { A: 0, B: 1, C: 2, D: 3, E: 4 };
                             const ch = val.toUpperCase().charAt(0);
@@ -2744,8 +2784,10 @@ window.addEventListener('online',()=>{window.flushPendingResults().catch(()=>{})
                     } else if (cur && cur.type === 'MENJODOHKAN' && plain.includes('=')) {
                         const parts = plain.split('=');
                         if (parts.length >= 2) cur.pairs.push({ left: parts[0].trim(), right: parts.slice(1).join('=').trim() });
+                    } else if (cur && cur.type === 'PG' && item.isListItem && !cur._hasAnswer) {
+                        cur.options.push(rawHtml);
                     } else if (cur) {
-                        if (cur.options.length === 0) cur.text += `<br>${rawHtml}`;
+                        if (cur.options.length === 0) cur._extraLines.push(rawHtml);
                         else cur.options[cur.options.length - 1] += `<br>${rawHtml}`;
                     }
                 });
